@@ -104,7 +104,7 @@ class ContentService
             'it' => 'Italian',
         ];
 
-        if (!$lang || $lang === 'ar') {
+        if (!$lang || $lang == 'ar') {
             return $originalContent;
         }
 
