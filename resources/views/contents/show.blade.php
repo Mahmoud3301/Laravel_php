@@ -4,125 +4,219 @@
 
 @section('content')
 
-<div class="header">
+<div class="details-page">
 
-    <div>
-        <h1>Content Details</h1>
-        <p>View the original content and its translations.</p>
-    </div>
+    <div class="details-header">
 
-    <div class="actions">
+        <div>
+            <h1>Content Details</h1>
+            <p>View content information and manage translations.</p>
+        </div>
 
-        <a href="{{ route('contents.translations.create', $originalContent->id) }}"
-           class="btn btn-primary">
-            Add Translation
-        </a>
-
-        <a href="{{ route('contents.edit', $originalContent->id) }}"
-           class="btn btn-success">
-            Edit Original
-        </a>
-
-        <a href="{{ route('contents.index') }}"
-           class="btn btn-secondary">
-            Back
+        <a href="{{ route('contents.index') }}" class="back-link">
+            ← Back to Contents
         </a>
 
     </div>
 
-</div>
+    <div class="details-card">
 
-{{-- Original Arabic Content --}}
-<div class="card">
+        <div class="details-main">
 
-    <h3>Original Content (Arabic)</h3>
+            <div class="details-image-wrapper">
 
-    <div class="content-info"
-         dir="rtl"
-         style="background:#f8fafc; padding:25px; border-radius:10px; margin-top:20px;">
+                @if($originalContent->image)
 
-        <h2 style="margin-bottom:20px;">
-            {{ $originalContent->name }}
-        </h2>
+                    <img
+                        src="{{ asset('storage/' . ltrim($originalContent->image, '/')) }}"
+                        alt="{{ $originalContent->name }}"
+                        class="details-image"
+                    >
 
-        <h3>الوصف</h3>
+                @else
 
-        <p style="line-height:1.8; white-space:pre-wrap;">
-            {{ $originalContent->description ?? 'لا يوجد وصف متاح.' }}
-        </p>
+                    <span class="no-image">
+                        No Image Available
+                    </span>
+
+                @endif
+
+            </div>
+
+            <div class="details-info">
+
+                <h2>{{ $content->name }}</h2>
+
+                <div class="details-badges">
+
+                    <span class="badge">
+                        {{ $content->language->name ?? 'Unknown Language' }}
+                    </span>
+
+                    <span class="badge">
+                        Content ID: {{ $originalContent->id }}
+                    </span>
+
+                </div>
+
+                <h3 class="description-title">
+                    Description
+                </h3>
+
+                <p class="description-text">
+                    {{ $content->description ?: 'No description available.' }}
+                </p>
+
+            </div>
+
+        </div>
 
     </div>
 
-</div>
+    <div class="section-card">
 
-{{-- Translations --}}
-<div class="card" style="margin-top:25px;">
+        <h3 class="section-title">
+            Available Languages
+        </h3>
 
-    <h3>Translations</h3>
+        <div class="language-list">
 
-    <p style="color:#64748b; margin:10px 0 20px;">
-        All translations belonging to this content.
-    </p>
+            <a
+                href="{{ route('contents.show', $originalContent->id) }}"
+                class="language-link {{ $content->id == $originalContent->id ? 'active' : '' }}"
+            >
+                Arabic
+            </a>
 
-    @if($translations->isNotEmpty())
+            @foreach($translations as $translation)
 
-        <table>
+                @php
+                    $languageCode = match($translation->language->name) {
+                        'English' => 'en',
+                        'Italian' => 'it',
+                        default => strtolower(substr($translation->language->name, 0, 2)),
+                    };
+                @endphp
 
-            <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>Language</th>
-                    <th>Name</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
+                <a
+                    href="{{ route('contents.show', [
+                        'content' => $originalContent->id,
+                        'lang' => $languageCode
+                    ]) }}"
+                    class="language-link {{ $content->id == $translation->id ? 'active' : '' }}"
+                >
+                    {{ $translation->language->name }}
+                </a>
 
-            <tbody>
+            @endforeach
+
+        </div>
+
+    </div>
+
+    <div class="section-card">
+
+        <h3 class="section-title">
+            Translations ({{ $translations->count() }})
+        </h3>
+
+        @if($translations->count() > 0)
+
+            <div class="translations-grid">
 
                 @foreach($translations as $translation)
 
-                    <tr>
+                    <div class="translation-card">
 
-                        <td>{{ $translation->id }}</td>
+                        <h4>
+                            {{ $translation->language->name ?? 'Unknown Language' }}
+                        </h4>
 
-                        <td>
-                            <span class="badge">
-                                {{ $translation->language->name ?? 'Unknown' }}
-                            </span>
-                        </td>
+                        <p>
+                            {{ $translation->name }}
+                        </p>
 
-                        <td>{{ $translation->name }}</td>
+                        <div class="translation-actions">
 
-                        <td>
+                            <a
+                                href="{{ route('contents.show', [
+                                    'content' => $originalContent->id,
+                                    'lang' => match($translation->language->name) {
+                                        'English' => 'en',
+                                        'Italian' => 'it',
+                                        default => strtolower(substr($translation->language->name, 0, 2)),
+                                    }
+                                ]) }}"
+                                class="view-translation"
+                            >
+                                View
+                            </a>
 
-                            <a href="{{ route('contents.edit', $translation->id) }}"
-                               class="btn btn-success">
+                            <a
+                                href="{{ route('contents.edit', $translation->id) }}"
+                                class="edit-translation"
+                            >
                                 Edit
                             </a>
 
-                            <a href="{{ route('contents.destroy', $translation->id) }}"
-                               class="btn btn-danger"
-                               onclick="return confirm('Are you sure you want to delete this translation?')">
-                                Delete
-                            </a>
+                        </div>
 
-                        </td>
-
-                    </tr>
+                    </div>
 
                 @endforeach
 
-            </tbody>
+            </div>
 
-        </table>
+        @else
 
-    @else
+            <p class="empty-translations">
+                No translations available yet.
+            </p>
 
-        <p style="text-align:center; padding:25px; color:#64748b;">
-            No translations available yet.
-        </p>
+        @endif
 
-    @endif
+    </div>
+
+    <div class="section-card">
+
+        <h3 class="section-title">
+            Manage Content
+        </h3>
+
+        <div class="main-actions">
+
+            <a
+                href="{{ route('contents.edit', $originalContent->id) }}"
+                class="edit-original"
+            >
+                Edit Original Content
+            </a>
+
+            <a
+                href="{{ route('contents.createTranslation', $originalContent->id) }}"
+                class="add-translation"
+            >
+                + Add Translation
+            </a>
+
+            <form
+                action="{{ route('contents.destroy', $originalContent->id) }}"
+                method="POST"
+                onsubmit="return confirm('Are you sure you want to delete this content and all its translations?')"
+            >
+
+                @csrf
+                @method('DELETE')
+
+                <button type="submit" class="delete-content">
+                    Delete Content
+                </button>
+
+            </form>
+
+        </div>
+
+    </div>
 
 </div>
 

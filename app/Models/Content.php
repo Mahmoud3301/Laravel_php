@@ -13,6 +13,7 @@ class Content extends Model
         'description_ar',
         'language_id',
         'translated_id',
+        'image',
     ];
 
     public function language()
@@ -25,7 +26,13 @@ class Content extends Model
         return $this->belongsTo(Language::class, 'language_id');
     }
 
-    public function translations(){
+    public function translations()
+    {
         return $this->hasMany(Content::class, 'translated_id');
+    }
+
+    public function originalContent()
+    {
+        return $this->belongsTo(Content::class, 'translated_id');
     }
 }

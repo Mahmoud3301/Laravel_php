@@ -4,8 +4,9 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\ContentController;
 
 Route::get('/', function () {
-    return redirect()->route('contents.index');
-});
+    return view('home');
+})->name('home');
+
 
 Route::get('/contents', [ContentController::class, 'index'])
     ->name('contents.index');
@@ -13,7 +14,7 @@ Route::get('/contents', [ContentController::class, 'index'])
 Route::get('/contents/create', [ContentController::class, 'create'])
     ->name('contents.create');
 
-Route::get('/contents/store', [ContentController::class, 'store'])
+Route::post('/contents', [ContentController::class, 'store'])
     ->name('contents.store');
 
 Route::get('/contents/{content}', [ContentController::class, 'show'])
@@ -22,14 +23,16 @@ Route::get('/contents/{content}', [ContentController::class, 'show'])
 Route::get('/contents/{content}/edit', [ContentController::class, 'edit'])
     ->name('contents.edit');
 
-Route::get('/contents/{content}/update', [ContentController::class, 'update'])
+Route::put('/contents/{content}', [ContentController::class, 'update'])
     ->name('contents.update');
 
-Route::get('/contents/{content}/delete', [ContentController::class, 'destroy'])
+Route::delete('/contents/{content}', [ContentController::class, 'destroy'])
     ->name('contents.destroy');
 
-Route::get('/contents/{content}/translate', [ContentController::class, 'createTranslation'])
-    ->name('contents.translations.create');
 
-Route::get('/contents/{content}/translate/save', [ContentController::class, 'storeTranslation'])
-    ->name('contents.translations.store');
+
+Route::get('/contents/{content}/translate', [ContentController::class, 'createTranslation'])
+    ->name('contents.createTranslation');
+
+Route::post('/contents/{content}/translate', [ContentController::class, 'storeTranslation'])
+    ->name('contents.storeTranslation');

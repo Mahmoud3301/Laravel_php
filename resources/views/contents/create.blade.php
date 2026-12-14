@@ -1,167 +1,256 @@
 @extends('layouts.app')
 
-@section('title', isset($originalContent) ? 'Add Translation' : 'Add Content')
+@section('title', isset($originalContent) ? 'Add Translation' : 'Create Content')
 
 @section('content')
 
-<div class="header">
+<div class="create-page">
 
-    <div>
-        @if(isset($originalContent))
-            <h1>Add Translation</h1>
-            <p>Translate existing content into another language.</p>
-        @else
-            <h1>Add New Content</h1>
-            <p>Create new content in Arabic.</p>
-        @endif
-    </div>
+    <div class="create-header">
 
-    <a href="{{ route('contents.index') }}" class="btn btn-secondary">
-        Back
-    </a>
+        <div>
 
-</div>
+            @if(isset($originalContent))
 
-<div class="card">
+                <h1>Add Translation</h1>
+                <p>Create a new language translation.</p>
 
-    @if(isset($originalContent))
+            @else
 
-        {{-- Translation Form --}}
+                <h1>Create Content</h1>
+                <p>Add a new original content to your collection.</p>
 
-        <h3>Original Arabic Content</h3>
-
-        <div dir="rtl" style="background:#f8fafc; padding:20px; border-radius:8px; margin:15px 0 25px;">
-
-            <h3>{{ $originalContent->name }}</h3>
-
-            <p style="white-space:pre-wrap;">
-                {{ $originalContent->description ?? 'لا يوجد وصف متاح.' }}
-            </p>
+            @endif
 
         </div>
 
-        <form action="{{ route('contents.translations.store', $originalContent->id) }}"
-              method="GET">
+        <a
+            href="{{ isset($originalContent) ? route('contents.show', $originalContent->id) : route('contents.index') }}"
+            class="back-link"
+        >
+            ← Back
+        </a>
 
-            <div class="form-group">
+    </div>
 
-                <label>Select Language</label>
+    <div class="create-card">
 
-                <select name="language_id" required>
+        @if(isset($originalContent))
 
-                    <option value="">Choose Language</option>
+            <div class="original-info">
 
-                    @foreach($languages as $language)
+                <strong>Original Content</strong>
 
-                        <option value="{{ $language->id }}"
-                            {{ old('language_id') == $language->id ? 'selected' : '' }}>
-                            {{ $language->name }}
-                        </option>
-
-                    @endforeach
-
-                </select>
-
-                @error('language_id')
-                    <small style="color:red;">{{ $message }}</small>
-                @enderror
+                <span>{{ $originalContent->name }}</span>
 
             </div>
 
-            <hr style="margin:25px 0; border:1px solid #e2e8f0;">
+            <form
+                action="{{ route('contents.storeTranslation', $originalContent->id) }}"
+                method="POST"
+            >
 
-            <h3 style="margin-bottom:20px;">Translation Information</h3>
+                @csrf
 
-            <div class="form-group">
+                <div class="form-group">
 
-                <label>Translated Name</label>
+                    <label for="language_id">
+                        Select Language
+                    </label>
 
-                <input type="text"
-                       name="name"
-                       value="{{ old('name') }}"
-                       placeholder="Enter translated name"
-                       required>
+                    <select
+                        name="language_id"
+                        id="language_id"
+                        class="form-control"
+                        required
+                    >
 
-                @error('name')
-                    <small style="color:red;">{{ $message }}</small>
-                @enderror
+                        <option value="">Choose a language</option>
 
-            </div>
+                        @foreach($languages as $language)
 
-            <div class="form-group">
+                            <option
+                                value="{{ $language->id }}"
+                                {{ old('language_id') == $language->id ? 'selected' : '' }}
+                            >
+                                {{ $language->name }}
+                            </option>
 
-                <label>Translated Description</label>
+                        @endforeach
 
-                <textarea name="description"
-                          placeholder="Enter translated description">{{ old('description') }}</textarea>
+                    </select>
 
-                @error('description')
-                    <small style="color:red;">{{ $message }}</small>
-                @enderror
+                    @error('language_id')
+                        <div class="error-message">{{ $message }}</div>
+                    @enderror
 
-            </div>
+                </div>
 
-            <button type="submit" class="btn btn-primary">
-                Save Translation
-            </button>
+                <div class="form-group">
 
-            <a href="{{ route('contents.show', $originalContent->id) }}"
-               class="btn btn-secondary">
-                Cancel
-            </a>
+                    <label for="name">
+                        Translation Name
+                    </label>
 
-        </form>
+                    <input
+                        type="text"
+                        name="name"
+                        id="name"
+                        class="form-control"
+                        value="{{ old('name') }}"
+                        placeholder="Enter translated name"
+                        required
+                    >
 
-    @else
+                    @error('name')
+                        <div class="error-message">{{ $message }}</div>
+                    @enderror
 
-        {{-- Original Content Form --}}
+                </div>
 
-        <h3 style="margin-bottom:20px;">Arabic Information</h3>
+                <div class="form-group">
 
-        <form action="{{ route('contents.store') }}" method="GET">
+                    <label for="description">
+                        Translation Description
+                    </label>
 
-            <div class="form-group">
+                    <textarea
+                        name="description"
+                        id="description"
+                        class="form-control"
+                        placeholder="Enter translated description"
+                    >{{ old('description') }}</textarea>
 
-                <label>Arabic Name</label>
+                    @error('description')
+                        <div class="error-message">{{ $message }}</div>
+                    @enderror
 
-                <input type="text"
-                       name="name"
-                       value="{{ old('name') }}"
-                       placeholder="أدخل الاسم بالعربية"
-                       dir="rtl"
-                       required>
+                </div>
 
-                @error('name')
-                    <small style="color:red;">{{ $message }}</small>
-                @enderror
+                <div class="form-actions">
 
-            </div>
+                    <button type="submit" class="submit-btn">
+                        Save Translation
+                    </button>
 
-            <div class="form-group">
+                    <a
+                        href="{{ route('contents.show', $originalContent->id) }}"
+                        class="cancel-btn"
+                    >
+                        Cancel
+                    </a>
 
-                <label>Arabic Description</label>
+                </div>
 
-                <textarea name="description"
-                          placeholder="أدخل الوصف بالعربية"
-                          dir="rtl">{{ old('description') }}</textarea>
+            </form>
 
-                @error('description')
-                    <small style="color:red;">{{ $message }}</small>
-                @enderror
+        @else
 
-            </div>
+            <form
+                action="{{ route('contents.store') }}"
+                method="POST"
+                enctype="multipart/form-data"
+            >
 
-            <button type="submit" class="btn btn-primary">
-                Save Content
-            </button>
+                @csrf
 
-            <a href="{{ route('contents.index') }}" class="btn btn-secondary">
-                Cancel
-            </a>
+                <div class="form-group">
 
-        </form>
+                    <label for="name">
+                        Content Name
+                    </label>
 
-    @endif
+                    <input
+                        type="text"
+                        name="name"
+                        id="name"
+                        class="form-control"
+                        value="{{ old('name') }}"
+                        placeholder="Enter content name"
+                        required
+                    >
+
+                    @error('name')
+                        <div class="error-message">{{ $message }}</div>
+                    @enderror
+
+                </div>
+
+                <div class="form-group">
+
+                    <label for="description">
+                        Content Description
+                    </label>
+
+                    <textarea
+                        name="description"
+                        id="description"
+                        class="form-control"
+                        placeholder="Enter content description"
+                    >{{ old('description') }}</textarea>
+
+                    @error('description')
+                        <div class="error-message">{{ $message }}</div>
+                    @enderror
+
+                </div>
+
+                <div class="form-group">
+
+                    <label for="image">
+                        Content Image
+                    </label>
+
+                    <input
+                        type="file"
+                        name="image"
+                        id="image"
+                        class="form-control"
+                        accept=".jpg,.jpeg,.png,.webp"
+                    >
+
+                    @error('image')
+                        <div class="error-message">{{ $message }}</div>
+                    @enderror
+
+                    <small class="help-text">
+                        Supported formats: JPG, JPEG, PNG, WEBP. Maximum size: 10MB.
+                    </small>
+
+                    <div class="image-preview" id="imagePreview">
+
+                        <h3>Image Preview</h3>
+
+                        <img
+                            id="previewImage"
+                            src=""
+                            alt="Content Image Preview"
+                        >
+
+                    </div>
+
+                </div>
+
+                <div class="form-actions">
+
+                    <button type="submit" class="submit-btn">
+                        Create Content
+                    </button>
+
+                    <a
+                        href="{{ route('contents.index') }}"
+                        class="cancel-btn"
+                    >
+                        Cancel
+                    </a>
+
+                </div>
+
+            </form>
+
+        @endif
+
+    </div>
 
 </div>
 

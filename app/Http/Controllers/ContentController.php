@@ -4,27 +4,37 @@ namespace App\Http\Controllers;
 
 use App\Models\Content;
 use App\Models\Language;
+use App\Services\ContentService;
+use App\Services\ContentImageService;
 use Illuminate\Http\Request;
+use InvalidArgumentException;
 
 class ContentController extends Controller
 {
+    public function __construct(
+        private ContentService $contentService,
+        private ContentImageService $contentImageService
+    ) {}
+
     public function index(Request $request)
-        {
-    $contents = Content::with('language');
+    {
+        $query = Content::with([
+            'language',
+            'originalContent',
+        ]);
 
-    if ($request->language_id) {
-        $contents->where('language_id', $request->language_id);
-    }
-
-    $contents = $contents->get();
-
-    $languages = Language::all();
-
-    return view('contents.index', [
-        'contents' => $contents,
-        'languages' => $languages
-    ]);
+        if ($request->filled('language_id')) {
+            $query->where('language_id', $request->language_id);
+        } else {
+            $query->whereNull('translated_id');
         }
+
+        $contents = $query->latest()->get();
+
+        $languages = Language::all();
+
+        return view('contents.index', compact('contents', 'languages'));
+    }
 
     public function create()
     {
@@ -32,203 +42,208 @@ class ContentController extends Controller
     }
 
     public function store(Request $request)
-        {
-    $data = $request->validate([
-        'name' => 'required|string',
-        'description' => 'nullable|string',
-    ]);
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'description' => 'nullable|string',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:10240',
+        ]);
 
-    $arabicId = Language::where('name', 'Arabic')->value('id');
+        $arabicLanguage = Language::where('name', 'Arabic')->firstOrFail();
 
-    Content::create([
-        'name' => $data['name'],
-        'name_ar' => $data['name'],
-        'description' => $data['description'],
-        'description_ar' => $data['description'],
-        'language_id' => $arabicId,
-        'translated_id' => null,
-    ]);
+        $imagePath = null;
 
-    $contents = Content::with('language')->get();
-
-    $languages = Language::all();
-
-    return view('contents.index', [
-        'contents' => $contents,
-        'languages' => $languages
-    ]);
-}
-
-public function show(Content $content)
-{
-    if ($content->translated_id == null) {
-        $originalContent = $content;
-    } else {
-        $originalContent = Content::find($content->translated_id);
-    }
-
-    $translations = Content::where('translated_id', $originalContent->id)->get();
-
-    foreach ($translations as $translation) {
-        $translation->language = Language::find($translation->language_id);
-    }
-
-    return view('contents.show', [
-        'content' => $content,
-        'originalContent' => $originalContent,
-        'translations' => $translations
-    ]);
-}
-
-   public function createTranslation(Content $content)
-{
-    if ($content->translated_id == null) {
-        $originalContent = $content;
-    } else {
-        $originalContent = Content::find($content->translated_id);
-    }
-
-    $allLanguages = Language::all();
-
-    $translations = Content::where('translated_id', $originalContent->id)->get();
-
-    $usedLanguages = [];
-
-    foreach ($translations as $translation) {
-        $usedLanguages[] = $translation->language_id;
-    }
-
-    $languages = [];
-
-    foreach ($allLanguages as $language) {
-        if (
-            ($language->name == 'English' || $language->name == 'Italian')
-            && !in_array($language->id, $usedLanguages)
-        ) {
-            $languages[] = $language;
+        if ($request->hasFile('image')) {
+            $imagePath = $this->contentImageService
+                ->uploadImage($request->file('image'));
         }
+
+        Content::create([
+            'name' => $validated['name'],
+            'name_ar' => $validated['name'],
+            'description' => $validated['description'] ?? null,
+            'description_ar' => $validated['description'] ?? null,
+            'image' => $imagePath,
+            'language_id' => $arabicLanguage->id,
+            'translated_id' => null,
+        ]);
+
+        return redirect()
+            ->route('contents.index')
+            ->with('success', 'Content created successfully.');
     }
 
-    return view('contents.create', [
-        'originalContent' => $originalContent,
-        'languages' => $languages
-    ]);
-}
+    public function show(Request $request, Content $content)
+    {
+        $originalContent = $this->contentService
+            ->getOriginalContent($content);
 
-   public function storeTranslation(Request $request, Content $content)
-{
-    $data = $request->validate([
-    'language_id' => 'required',
-    'name' => 'required|string',
-    'description' => 'nullable|string',
-    ]);
+        $originalContent->loadMissing([
+            'language',
+            'translations.language',
+        ]);
 
-    if ($content->translated_id == null) {
-        $originalContent = $content;
-    } else {
-        $originalContent = Content::find($content->translated_id);
-    }
+        $displayContent = $this->contentService
+            ->getContentByLanguage(
+                $originalContent,
+                $request->query('lang')
+            );
 
-    $language = Language::find($data['language_id']);
+        $displayContent->loadMissing([
+            'language',
+        ]);
 
-    if ($language->name != 'English' && $language->name != 'Italian') {
-        return back();
-    }
+        $data = $this->contentService
+            ->getContentDetails($originalContent);
 
-    $newTranslation = new Content();
+        $data['content'] = $displayContent;
 
-    $newTranslation->name = $data['name'];
-    $newTranslation->name_ar = $originalContent->name;
+        if ($request->query('type') === 'json') {
 
-    $newTranslation->description = $data['description'];
-    $newTranslation->description_ar = $originalContent->description;
+            $jsonContent = [
+                'id' => $displayContent->id,
+                'name' => $displayContent->name,
+                'description' => $displayContent->description,
+                'image' => $originalContent->image,
+                'language' => [
+                    'id' => $displayContent->language->id,
+                    'name' => $displayContent->language->name,
+                ],
+            ];
 
-    $newTranslation->language_id = $data['language_id'];
-    $newTranslation->translated_id = $originalContent->id;
+            $jsonTranslations = $originalContent->translations
+                ->map(function ($translation) {
+                    return [
+                        'id' => $translation->id,
+                        'name' => $translation->name,
+                        'description' => $translation->description,
+                        'language' => [
+                            'id' => $translation->language->id,
+                            'name' => $translation->language->name,
+                        ],
+                    ];
+                })
+                ->values();
 
-    $newTranslation->save();
-
-$translations = Content::where('translated_id', $originalContent->id)->get();
-
-foreach ($translations as $translation) {
-    $translation->language = Language::find($translation->language_id);
-}
-
-return view('contents.show', [
-    'content' => $originalContent,
-    'originalContent' => $originalContent,
-    'translations' => $translations
-]);
-}
-
-public function edit(Content $content)
-{
-    return view('contents.edit', [
-        'content' => $content
-    ]);
-}
-
-   public function update(Request $request, Content $content)
-{
-    $data = $request->validate([
-        'name' => 'required|string',
-        'description' => 'nullable|string',
-    ]);
-
-    $content->name = $data['name'];
-    $content->description = $data['description'];
-
-    if ($content->translated_id == null) {
-        $content->name_ar = $data['name'];
-        $content->description_ar = $data['description'];
-    }
-
-    $content->save();
-
-    if ($content->translated_id == null) {
-        $originalId = $content->id;
-    } else {
-        $originalId = $content->translated_id;
-    }
-
-    $originalContent = Content::find($originalId);
-
-    $translations = Content::where('translated_id', $originalId)->get();
-
-    foreach ($translations as $translation) {
-        $translation->language = Language::find($translation->language_id);
-    }
-
-    return view('contents.show', [
-        'content' => $content,
-        'originalContent' => $originalContent,
-        'translations' => $translations
-    ]);
-}
-
-public function destroy(Content $content)
-{
-    // If content is original, delete all its translations
-    if ($content->translated_id == null) {
-        $translations = Content::where('translated_id', $content->id)->get();
-
-        foreach ($translations as $translation) {
-            $translation->delete();
+            return response()->json([
+                'content' => $jsonContent,
+                'translations' => $jsonTranslations,
+            ]);
         }
+
+        return view('contents.show', $data);
     }
 
-    // Delete the selected content
-    $content->delete();
+    public function createTranslation(Content $content)
+    {
+        $originalContent = $this->contentService
+            ->getOriginalContent($content);
 
-    // Get all remaining contents
-    $contents = Content::all();
+        $languages = $this->contentService
+            ->getAvailableTranslationLanguages($originalContent);
 
-    // Get all languages
-    $languages = Language::all();
+        return view('contents.create', compact(
+            'originalContent',
+            'languages'
+        ));
+    }
 
-    return view('contents.index', [
-        'contents' => $contents,
-        'languages' => $languages
-    ]);
-}
+    public function storeTranslation(Request $request, Content $content)
+    {
+        $validated = $request->validate([
+            'language_id' => 'required|integer|exists:languages,id',
+            'name' => 'required|string|max:255',
+            'description' => 'nullable|string',
+        ]);
+
+        if (!$this->contentService->createTranslation($content, $validated)) {
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'language_id' => 'This language is already used or unavailable.',
+                ]);
+        }
+
+        $originalContent = $this->contentService
+            ->getOriginalContent($content);
+
+        $data = $this->contentService
+            ->getContentDetails($originalContent);
+
+        $data['content'] = $originalContent;
+
+        return view('contents.show', $data)
+            ->with('success', 'Translation created successfully.');
+    }
+
+    public function edit(Content $content)
+    {
+        return view('contents.edit', compact('content'));
+    }
+
+    public function update(Request $request, Content $content)
+    {
+        $rules = [
+            'name' => 'required|string|max:255',
+            'description' => 'nullable|string',
+        ];
+
+        if ($content->translated_id === null) {
+            $rules['image'] = 'nullable|image|mimes:jpg,jpeg,png,webp|max:10240';
+        }
+
+        $validated = $request->validate($rules);
+
+        $data = [
+            'name' => $validated['name'],
+            'description' => $validated['description'] ?? null,
+        ];
+
+        if ($content->translated_id === null) {
+            $data['name_ar'] = $validated['name'];
+            $data['description_ar'] = $validated['description'] ?? null;
+
+            if ($request->hasFile('image')) {
+                $data['image'] = $this->contentImageService
+                    ->replaceImage(
+                        $request->file('image'),
+                        $content->image
+                    );
+            }
+        }
+
+        $content->update($data);
+
+        $originalContent = $this->contentService
+            ->getOriginalContent($content);
+
+        $originalContent->loadMissing([
+            'language',
+            'translations.language',
+        ]);
+
+        $data = $this->contentService
+            ->getContentDetails($originalContent);
+
+        $data['content'] = $content;
+
+        return view('contents.show', $data)
+            ->with('success', 'Content updated successfully.');
+    }
+
+    public function destroy(Content $content)
+    {
+        if ($content->translated_id === null) {
+            $content->translations()->delete();
+
+            $this->contentImageService
+                ->deleteImage($content->image);
+        }
+
+        $content->delete();
+
+        return redirect()
+            ->route('contents.index')
+            ->with('success', 'Content deleted successfully.');
+    }
 }
